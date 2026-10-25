@@ -13,12 +13,22 @@ import jakarta.mail.internet.InternetAddress
 import jakarta.mail.internet.MimeMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.Properties
 
 class SmtpSender {
+
+    private val httpClient = okhttp3.OkHttpClient.Builder()
+        .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(25, java.util.concurrent.TimeUnit.SECONDS)
+        .build()
+
+    private val jsonMediaType = "application/json; charset=utf-8".toMediaTypeOrNull()
 
     suspend fun forwardSms(
         settings: AppSettings,
@@ -28,16 +38,37 @@ class SmtpSender {
         timestamp: Long
     ): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
-            if (settings.destinationEmail.isBlank() || settings.smtpHost.isBlank()) {
-                return@withContext Result.failure(IllegalArgumentException("Destination email or SMTP host is missing"))
+            val destination = settings.effectiveDestinationEmail
+            if (destination.isBlank()) {
+                return@withContext Result.failure(IllegalArgumentException("Destination email address is missing"))
+            }
+
+            val timeStr = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(timestamp))
+            val subject = formatSubject(sender, classification)
+            val htmlContent = formatHtmlBody(sender, body, classification, timeStr)
+
+            // If in non-developer mode and using Zero-Config Cloud Relay
+            if (!settings.isDeveloperMode && settings.managedEmailMode == AppSettings.EMAIL_MODE_RELAY) {
+                return@withContext sendViaManagedRelay(settings.managedRelayEndpoint, destination, subject, htmlContent, sender, classification.topic.name)
+            }
+
+            // Otherwise, dispatch via SMTP (either Quick Gmail or Developer Custom SMTP)
+            val host = if (!settings.isDeveloperMode) "smtp.gmail.com" else settings.smtpHost
+            val port = if (!settings.isDeveloperMode) 465 else settings.smtpPort
+            val useSsl = if (!settings.isDeveloperMode) true else settings.smtpUseSsl
+            val username = if (!settings.isDeveloperMode) settings.quickGmailAddress else settings.smtpUsername
+            val password = if (!settings.isDeveloperMode) settings.quickGmailAppPassword else settings.smtpPassword
+
+            if (username.isBlank() || password.isBlank()) {
+                return@withContext Result.failure(IllegalArgumentException("Email username/password is missing"))
             }
 
             val props = Properties().apply {
                 put("mail.smtp.auth", "true")
-                put("mail.smtp.host", settings.smtpHost)
-                put("mail.smtp.port", settings.smtpPort.toString())
-                if (settings.smtpUseSsl) {
-                    put("mail.smtp.socketFactory.port", settings.smtpPort.toString())
+                put("mail.smtp.host", host)
+                put("mail.smtp.port", port.toString())
+                if (useSsl) {
+                    put("mail.smtp.socketFactory.port", port.toString())
                     put("mail.smtp.socketFactory.class", "javax.net.ssl.SSLSocketFactory")
                     put("mail.smtp.ssl.enable", "true")
                 } else {
@@ -49,39 +80,61 @@ class SmtpSender {
 
             val session = Session.getInstance(props, object : Authenticator() {
                 override fun getPasswordAuthentication(): PasswordAuthentication {
-                    return PasswordAuthentication(settings.smtpUsername, settings.smtpPassword)
+                    return PasswordAuthentication(username, password)
                 }
             })
 
-            val timeStr = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(timestamp))
-            val subject = formatSubject(sender, classification)
-            val htmlContent = formatHtmlBody(sender, body, classification, timeStr)
-
             val mimeMessage = MimeMessage(session).apply {
-                setFrom(InternetAddress(settings.smtpUsername, "RoamBridge Home SIM"))
-                setRecipient(Message.RecipientType.TO, InternetAddress(settings.destinationEmail))
+                setFrom(InternetAddress(username, "RoamBridge Home SIM"))
+                setRecipient(Message.RecipientType.TO, InternetAddress(destination))
                 setSubject(subject, "UTF-8")
                 setContent(htmlContent, "text/html; charset=utf-8")
                 sentDate = Date(timestamp)
             }
 
             Transport.send(mimeMessage)
-            Log.d(TAG, "Email forwarded successfully to ${settings.destinationEmail}")
+            Log.d(TAG, "Email forwarded successfully to $destination")
             Result.success(true)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to send SMTP email", e)
+            Log.e(TAG, "Failed to send email", e)
             Result.failure(e)
         }
     }
 
     suspend fun testConnection(settings: AppSettings): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
+            val destination = settings.effectiveDestinationEmail
+            if (destination.isBlank()) {
+                return@withContext Result.failure(IllegalArgumentException("Destination email address is missing"))
+            }
+
+            if (!settings.isDeveloperMode && settings.managedEmailMode == AppSettings.EMAIL_MODE_RELAY) {
+                return@withContext sendViaManagedRelay(
+                    endpoint = settings.managedRelayEndpoint,
+                    to = destination,
+                    subject = "RoamBridge Email Test Successful",
+                    htmlContent = "<p>Your RoamBridge Zero-Config email relay is functioning perfectly!</p>",
+                    sender = "RoamBridge System",
+                    topic = "TEST"
+                )
+            }
+
+            val host = if (!settings.isDeveloperMode) "smtp.gmail.com" else settings.smtpHost
+            val port = if (!settings.isDeveloperMode) 465 else settings.smtpPort
+            val useSsl = if (!settings.isDeveloperMode) true else settings.smtpUseSsl
+            val username = if (!settings.isDeveloperMode) settings.quickGmailAddress else settings.smtpUsername
+            val password = if (!settings.isDeveloperMode) settings.quickGmailAppPassword else settings.smtpPassword
+
+            if (username.isBlank() || password.isBlank()) {
+                return@withContext Result.failure(IllegalArgumentException("Email username/password is missing"))
+            }
+
             val props = Properties().apply {
                 put("mail.smtp.auth", "true")
-                put("mail.smtp.host", settings.smtpHost)
-                put("mail.smtp.port", settings.smtpPort.toString())
-                if (settings.smtpUseSsl) {
-                    put("mail.smtp.socketFactory.port", settings.smtpPort.toString())
+                put("mail.smtp.host", host)
+                put("mail.smtp.port", port.toString())
+                if (useSsl) {
+                    put("mail.smtp.socketFactory.port", port.toString())
                     put("mail.smtp.socketFactory.class", "javax.net.ssl.SSLSocketFactory")
                     put("mail.smtp.ssl.enable", "true")
                 } else {
@@ -93,21 +146,56 @@ class SmtpSender {
 
             val session = Session.getInstance(props, object : Authenticator() {
                 override fun getPasswordAuthentication(): PasswordAuthentication {
-                    return PasswordAuthentication(settings.smtpUsername, settings.smtpPassword)
+                    return PasswordAuthentication(username, password)
                 }
             })
 
             val mimeMessage = MimeMessage(session).apply {
-                setFrom(InternetAddress(settings.smtpUsername, "RoamBridge"))
-                setRecipient(Message.RecipientType.TO, InternetAddress(settings.destinationEmail))
+                setFrom(InternetAddress(username, "RoamBridge"))
+                setRecipient(Message.RecipientType.TO, InternetAddress(destination))
                 setSubject("RoamBridge SMTP Test Successful", "UTF-8")
-                setText("Your SMTP configuration is working correctly! SMS alerts will now be forwarded here.", "UTF-8")
+                setText("Your email configuration is working correctly! SMS alerts will now be forwarded here.", "UTF-8")
                 sentDate = Date()
             }
 
             Transport.send(mimeMessage)
             Result.success(true)
         } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun sendViaManagedRelay(
+        endpoint: String,
+        to: String,
+        subject: String,
+        htmlContent: String,
+        sender: String,
+        topic: String
+    ): Result<Boolean> {
+        return try {
+            val json = org.json.JSONObject().apply {
+                put("to", to)
+                put("subject", subject)
+                put("html", htmlContent)
+                put("sender", sender)
+                put("topic", topic)
+            }
+
+            val request = Request.Builder()
+                .url(endpoint)
+                .post(json.toString().toRequestBody(jsonMediaType))
+                .build()
+
+            httpClient.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    Result.success(true)
+                } else {
+                    Result.failure(Exception("Relay response ${response.code}: ${response.message}"))
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Managed relay dispatch error: ${e.message}")
             Result.failure(e)
         }
     }

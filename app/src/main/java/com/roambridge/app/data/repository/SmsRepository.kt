@@ -58,8 +58,8 @@ class SmsRepository(private val context: Context) {
             return
         }
 
-        val forwardToTelegram = settings.telegramEnabled && shouldForwardTelegram(classification.topic, settings)
-        val forwardToEmail = settings.smtpEnabled && shouldForwardEmail(classification.topic, settings)
+        val forwardToTelegram = settings.isTelegramConfigured && shouldForwardTelegram(classification.topic, settings)
+        val forwardToEmail = settings.isEmailConfigured && shouldForwardEmail(classification.topic, settings)
 
         var tgStatus = if (forwardToTelegram) RelayStatus.PENDING else RelayStatus.SKIPPED
         var emailStatus = if (forwardToEmail) RelayStatus.PENDING else RelayStatus.SKIPPED
@@ -68,8 +68,8 @@ class SmsRepository(private val context: Context) {
         // Forward to Telegram
         if (forwardToTelegram) {
             val tgResult = telegramService.forwardSms(
-                botToken = settings.telegramBotToken,
-                chatId = settings.telegramChatId,
+                botToken = settings.effectiveTelegramBotToken,
+                chatId = settings.effectiveTelegramChatId,
                 sender = sender,
                 body = body,
                 classification = classification,
@@ -136,8 +136,8 @@ class SmsRepository(private val context: Context) {
         )
         dao.insert(entity)
 
-        // Send delivery receipt back to Telegram if enabled
-        if (settings.telegramEnabled && settings.telegramBotToken.isNotBlank() && settings.telegramChatId.isNotBlank()) {
+        // Send delivery receipt back to Telegram if configured
+        if (settings.isTelegramConfigured) {
             val receipt = if (isSuccess) {
                 "📤 <b>SMS Sent Successfully from Home SIM</b>\n━━━━━━━━━━━━━━━━━━━\n" +
                         "📱 <b>To:</b> <code>$recipient</code>\n" +
@@ -146,7 +146,7 @@ class SmsRepository(private val context: Context) {
             } else {
                 "❌ <b>Failed to send SMS to $recipient</b>\nError: ${sendResult.exceptionOrNull()?.message}"
             }
-            telegramService.sendMessage(settings.telegramBotToken, settings.telegramChatId, receipt)
+            telegramService.sendMessage(settings.effectiveTelegramBotToken, settings.effectiveTelegramChatId, receipt)
         }
 
         return sendResult

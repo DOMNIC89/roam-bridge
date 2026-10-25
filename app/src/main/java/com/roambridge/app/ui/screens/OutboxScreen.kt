@@ -94,10 +94,17 @@ fun OutboxScreen(
                         Text("Remote Trigger Cheatsheet", fontWeight = FontWeight.Bold, color = Color(0xFF004D40))
                     }
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(
+                    val cheatsheetText = if (settings.isDeveloperMode) {
                         "1. Telegram: Send `/sms <number> <message>` to your bot.\n" +
                                 "2. Email: Send to your mailbox with subject `[SEND-SMS: ${settings.reverseSmsPin}]`\n" +
-                                "   Body: `TO: +1234567890` & `MSG: Your text`",
+                                "   Body: `TO: +1234567890` & `MSG: Your text`"
+                    } else {
+                        "📱 Telegram: Send `/sms <number> <message>` to your linked bot.\n" +
+                                "Example: `/sms +1234567890 Hello World`\n" +
+                                "The home phone dispatches the SMS and replies with confirmation."
+                    }
+                    Text(
+                        cheatsheetText,
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
                         color = Color(0xFF004D40)

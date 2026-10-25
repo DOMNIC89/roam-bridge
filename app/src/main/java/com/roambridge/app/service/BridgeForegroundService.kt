@@ -69,15 +69,33 @@ class BridgeForegroundService : Service() {
         telegramPollingJob = serviceScope.launch {
             while (isActive) {
                 val settings = settingsRepo.getSettings()
-                if (settings.telegramEnabled && settings.telegramBotToken.isNotBlank()) {
+                val botToken = settings.effectiveTelegramBotToken
+                val authorizedChatId = settings.effectiveTelegramChatId
+
+                if (botToken.isNotBlank() && (settings.isTelegramConfigured || (!settings.isDeveloperMode && !settings.managedTelegramPaired))) {
                     try {
-                        val updates = telegramService.getUpdates(settings.telegramBotToken, telegramOffset)
+                        val updates = telegramService.getUpdates(botToken, telegramOffset)
                         for (update in updates) {
                             telegramOffset = update.updateId + 1
 
+                            // Check for automated pairing in Non-Developer mode
+                            if (!settings.isDeveloperMode && !settings.managedTelegramPaired && settings.pairingCode.isNotBlank()) {
+                                val cleanTarget = settings.pairingCode.replace("-", "").trim().lowercase()
+                                val cleanText = update.text.replace("-", "").trim().lowercase()
+                                if (cleanText.contains(cleanTarget)) {
+                                    settingsRepo.setTelegramPaired(update.chatId, null)
+                                    telegramService.sendMessage(
+                                        botToken,
+                                        update.chatId,
+                                        "🎉 <b>RoamBridge Paired Successfully!</b>\n━━━━━━━━━━━━━━━━━━━\nThis Telegram account is now securely linked to your Home SIM.\n\nAll SMS & OTP alerts will appear here in real time.\n\n<i>To send an SMS from home anytime, reply:</i>\n<code>/sms &lt;number&gt; &lt;message&gt;</code>"
+                                    )
+                                    continue
+                                }
+                            }
+
                             // Security check: Only process messages from the authorized Chat ID
-                            if (update.chatId == settings.telegramChatId.trim()) {
-                                handleTelegramCommand(update.text, settings.telegramBotToken, update.chatId)
+                            if (authorizedChatId.isNotBlank() && update.chatId == authorizedChatId.trim()) {
+                                handleTelegramCommand(update.text, botToken, update.chatId)
                             }
                         }
                     } catch (e: Exception) {

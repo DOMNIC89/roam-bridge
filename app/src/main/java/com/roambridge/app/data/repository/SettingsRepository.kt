@@ -35,7 +35,28 @@ class SettingsRepository(context: Context) {
     }
 
     private fun loadSettings(): AppSettings {
+        var pairingCode = prefs.getString(KEY_PAIRING_CODE, "") ?: ""
+        if (pairingCode.isBlank()) {
+            pairingCode = generatePairingCode()
+            prefs.edit().putString(KEY_PAIRING_CODE, pairingCode).apply()
+        }
+
         return AppSettings(
+            isDeveloperMode = prefs.getBoolean(KEY_IS_DEV_MODE, false),
+
+            managedTelegramPaired = prefs.getBoolean(KEY_MANAGED_TG_PAIRED, false),
+            managedTelegramChatId = prefs.getString(KEY_MANAGED_TG_CHAT_ID, "") ?: "",
+            managedTelegramUsername = prefs.getString(KEY_MANAGED_TG_USERNAME, "") ?: "",
+            pairingCode = pairingCode,
+            officialBotUsername = prefs.getString(KEY_OFFICIAL_BOT_USERNAME, "RoamBridgeRelayBot") ?: "RoamBridgeRelayBot",
+            officialBotToken = prefs.getString(KEY_OFFICIAL_BOT_TOKEN, AppSettings.DEFAULT_OFFICIAL_BOT_TOKEN) ?: AppSettings.DEFAULT_OFFICIAL_BOT_TOKEN,
+
+            managedEmailMode = prefs.getString(KEY_MANAGED_EMAIL_MODE, AppSettings.EMAIL_MODE_RELAY) ?: AppSettings.EMAIL_MODE_RELAY,
+            managedRecipientEmail = prefs.getString(KEY_MANAGED_RECIPIENT_EMAIL, "") ?: "",
+            quickGmailAddress = prefs.getString(KEY_QUICK_GMAIL_ADDR, "") ?: "",
+            quickGmailAppPassword = prefs.getString(KEY_QUICK_GMAIL_PASS, "") ?: "",
+            managedRelayEndpoint = prefs.getString(KEY_MANAGED_RELAY_ENDPOINT, "https://relay.roambridge.app/api/send") ?: "https://relay.roambridge.app/api/send",
+
             telegramEnabled = prefs.getBoolean(KEY_TG_ENABLED, false),
             telegramBotToken = prefs.getString(KEY_TG_BOT_TOKEN, "") ?: "",
             telegramChatId = prefs.getString(KEY_TG_CHAT_ID, "") ?: "",
@@ -73,8 +94,23 @@ class SettingsRepository(context: Context) {
         )
     }
 
-    fun  updateSettings(newSettings: AppSettings) {
+    fun updateSettings(newSettings: AppSettings) {
         prefs.edit().apply {
+            putBoolean(KEY_IS_DEV_MODE, newSettings.isDeveloperMode)
+
+            putBoolean(KEY_MANAGED_TG_PAIRED, newSettings.managedTelegramPaired)
+            putString(KEY_MANAGED_TG_CHAT_ID, newSettings.managedTelegramChatId)
+            putString(KEY_MANAGED_TG_USERNAME, newSettings.managedTelegramUsername)
+            putString(KEY_PAIRING_CODE, newSettings.pairingCode)
+            putString(KEY_OFFICIAL_BOT_USERNAME, newSettings.officialBotUsername)
+            putString(KEY_OFFICIAL_BOT_TOKEN, newSettings.officialBotToken)
+
+            putString(KEY_MANAGED_EMAIL_MODE, newSettings.managedEmailMode)
+            putString(KEY_MANAGED_RECIPIENT_EMAIL, newSettings.managedRecipientEmail)
+            putString(KEY_QUICK_GMAIL_ADDR, newSettings.quickGmailAddress)
+            putString(KEY_QUICK_GMAIL_PASS, newSettings.quickGmailAppPassword)
+            putString(KEY_MANAGED_RELAY_ENDPOINT, newSettings.managedRelayEndpoint)
+
             putBoolean(KEY_TG_ENABLED, newSettings.telegramEnabled)
             putString(KEY_TG_BOT_TOKEN, newSettings.telegramBotToken)
             putString(KEY_TG_CHAT_ID, newSettings.telegramChatId)
@@ -114,7 +150,56 @@ class SettingsRepository(context: Context) {
         _settingsFlow.value = newSettings
     }
 
+    fun setTelegramPaired(chatId: String, username: String?) {
+        val current = getSettings()
+        val updated = current.copy(
+            managedTelegramPaired = true,
+            managedTelegramChatId = chatId,
+            managedTelegramUsername = username ?: "",
+            telegramEnabled = true
+        )
+        updateSettings(updated)
+    }
+
+    fun disconnectTelegram() {
+        val current = getSettings()
+        val updated = current.copy(
+            managedTelegramPaired = false,
+            managedTelegramChatId = "",
+            managedTelegramUsername = ""
+        )
+        updateSettings(updated)
+    }
+
+    fun regeneratePairingCode(): String {
+        val newCode = generatePairingCode()
+        val current = getSettings()
+        val updated = current.copy(pairingCode = newCode)
+        updateSettings(updated)
+        return newCode
+    }
+
+    private fun generatePairingCode(): String {
+        val digits = (1000..9999).random()
+        return "RB-$digits"
+    }
+
     companion object {
+        private const val KEY_IS_DEV_MODE = "is_dev_mode"
+
+        private const val KEY_MANAGED_TG_PAIRED = "managed_tg_paired"
+        private const val KEY_MANAGED_TG_CHAT_ID = "managed_tg_chat_id"
+        private const val KEY_MANAGED_TG_USERNAME = "managed_tg_username"
+        private const val KEY_PAIRING_CODE = "pairing_code"
+        private const val KEY_OFFICIAL_BOT_USERNAME = "official_bot_username"
+        private const val KEY_OFFICIAL_BOT_TOKEN = "official_bot_token"
+
+        private const val KEY_MANAGED_EMAIL_MODE = "managed_email_mode"
+        private const val KEY_MANAGED_RECIPIENT_EMAIL = "managed_recipient_email"
+        private const val KEY_QUICK_GMAIL_ADDR = "quick_gmail_addr"
+        private const val KEY_QUICK_GMAIL_PASS = "quick_gmail_pass"
+        private const val KEY_MANAGED_RELAY_ENDPOINT = "managed_relay_endpoint"
+
         private const val KEY_TG_ENABLED = "tg_enabled"
         private const val KEY_TG_BOT_TOKEN = "tg_bot_token"
         private const val KEY_TG_CHAT_ID = "tg_chat_id"

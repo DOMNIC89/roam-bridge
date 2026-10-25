@@ -31,33 +31,42 @@ Send SMS from your home SIM card while sitting anywhere in the world!
 
 ---
 
-## 🚀 Setup Guide
+## 🚀 Setup Modes
 
-### A. Telegram Bot Setup (2 Minutes)
-1. Message `@BotFather` on Telegram and create a new bot (run `/newbot`).
-2. Copy your **Bot Token** (e.g. `123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ`).
-3. Message `@userinfobot` on Telegram to get your numerical **Chat ID** (e.g. `987654321`).
-4. Enter both in the RoamBridge **Settings** screen and tap **Send Test Message**.
+RoamBridge features two setup experiences tailored to different users:
 
-### B. Direct SMTP Setup (e.g. Gmail)
-1. Go to your Google Account $\rightarrow$ **Security** $\rightarrow$ **2-Step Verification** $\rightarrow$ **App Passwords**.
-2. Generate an App Password named `RoamBridge`.
-3. In RoamBridge Settings:
-   * **Host:** `smtp.gmail.com` | **Port:** `465` (SSL)
-   * **Username:** Your full Gmail address
-   * **Password:** The 16-character App Password
-   * **Destination Email:** Your personal email abroad.
-4. Tap **Send Test Email via SMTP**.
+### Mode 1: Quick Setup (Recommended for Non-Developers)
+* **1-Tap Telegram Pairing:**
+  1. Open RoamBridge $\rightarrow$ Settings $\rightarrow$ **Quick Setup**.
+  2. Tap **Connect with Telegram (1-Tap)**.
+  3. Telegram opens directly to `@RoamBridgeRelayBot`. Tap **START**.
+  4. The app detects the pairing code automatically and links your account. No bot creation, no API keys!
+* **Zero-Config Email Forwarding:**
+  1. Toggle Email Forwarding $\rightarrow$ select **Zero-Config Relay**.
+  2. Enter your destination email address (e.g. `user@gmail.com`).
+  3. All alerts will be delivered directly without needing SMTP host or password setup.
+  *(Alternatively, choose **Quick Gmail** to send from your own Gmail address with 1-click App Password generation and auto-configured ports/SSL).*
 
-### C. Reverse SMS Commands
-To send an SMS from home:
+---
+
+### Mode 2: Developer & Self-Hosted Mode
+For developers who want full control over their own infrastructure:
+1. Switch to the **Developer Mode** tab in Settings.
+2. **Custom Telegram Bot:** Enter your private Telegram Bot Token from `@BotFather` and your numerical Chat ID.
+3. **Custom SMTP / IMAP:** Enter your custom SMTP Host, Port, SSL configuration, Username, and Password.
+4. **IMAP Remote Ingestion:** Configure custom IMAP credentials for email-to-SIM reverse SMS.
+
+---
+
+### 💬 Reverse SMS Commands (Send from Home SIM)
+To send an SMS from home while abroad:
 * **Via Telegram:**
   ```text
   /sms +14155552671 ACTIVATE CARD 1234
   ```
-* **Via Email:**
+* **Via Email (Developer IMAP):**
   ```text
-  Subject: [SEND-SMS: 1234]
+  Subject: [SEND-SMS: <Your-PIN>]
   Body:
   TO: +14155552671
   MSG: ACTIVATE CARD 1234

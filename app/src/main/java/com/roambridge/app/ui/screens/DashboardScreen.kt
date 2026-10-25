@@ -158,7 +158,68 @@ fun DashboardScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Channel Status Chips
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Telegram Chip
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(
+                            if (settings.isTelegramConfigured) Color(0xFFE1F5FE) else Color(0xFFF5F5F5),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = if (settings.isTelegramConfigured) "✓ Telegram Linked" else "Telegram: Off",
+                        color = if (settings.isTelegramConfigured) Color(0xFF0277BD) else Color(0xFF757575),
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 11.sp
+                    )
+                }
+
+                // Email Chip
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(
+                            if (settings.isEmailConfigured) Color(0xFFFBE9E7) else Color(0xFFF5F5F5),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = if (settings.isEmailConfigured) "✓ Email Active" else "Email: Off",
+                        color = if (settings.isEmailConfigured) Color(0xFFD84315) else Color(0xFF757575),
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 11.sp
+                    )
+                }
+
+                // Mode Chip
+                Box(
+                    modifier = Modifier
+                        .background(
+                            if (settings.isDeveloperMode) Color(0xFFEDE7F6) else Color(0xFFE8F5E9),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = if (settings.isDeveloperMode) "🛠️ Dev" else "✨ Quick",
+                        color = if (settings.isDeveloperMode) Color(0xFF512DA8) else Color(0xFF1B5E20),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             // Quick Stats Row
             Row(

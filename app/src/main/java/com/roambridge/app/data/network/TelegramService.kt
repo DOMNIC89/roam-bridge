@@ -142,6 +142,55 @@ class TelegramService {
         )
     }
 
+    /**
+     * Checks recent updates on the official bot for a message containing [pairingCode].
+     * Matches "/start RB1234", "/start RB-1234", "RB-1234", etc.
+     * Returns Pair(chatId, username) if found, or null.
+     */
+    suspend fun checkForPairingCode(botToken: String, pairingCode: String): Pair<String, String?>? = withContext(Dispatchers.IO) {
+        if (botToken.isBlank() || pairingCode.isBlank()) return@withContext null
+        try {
+            val cleanTarget = pairingCode.replace("-", "").trim().lowercase()
+            val url = "https://api.telegram.org/bot$botToken/getUpdates?limit=50"
+            val request = Request.Builder().url(url).get().build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                val json = JSONObject(response.body?.string() ?: "{}")
+                if (!json.optBoolean("ok", false)) return@withContext null
+
+                val resultsArray = json.optJSONArray("result") ?: JSONArray()
+                for (i in (resultsArray.length() - 1) downTo 0) {
+                    val updateObj = resultsArray.getJSONObject(i)
+                    val messageObj = updateObj.optJSONObject("message") ?: continue
+                    val text = messageObj.optString("text", "")
+                    val cleanText = text.replace("-", "").trim().lowercase()
+
+                    if (cleanText.contains(cleanTarget)) {
+                        val fromChat = messageObj.optJSONObject("chat")
+                        val chatId = fromChat?.optLong("id")?.toString() ?: ""
+                        val username = fromChat?.optString("username", "")?.takeIf { it.isNotBlank() }
+                            ?: messageObj.optJSONObject("from")?.optString("username", "")?.takeIf { it.isNotBlank() }
+
+                        if (chatId.isNotBlank()) {
+                            // Send welcome & confirmation message to this chat
+                            sendMessage(
+                                botToken = botToken,
+                                chatId = chatId,
+                                messageHtml = "🎉 <b>RoamBridge Paired Successfully!</b>\n━━━━━━━━━━━━━━━━━━━\nThis Telegram account is now securely linked to your Home SIM.\n\nAll SMS & OTP alerts will appear here in real time.\n\n<i>To send an SMS from home anytime, reply:</i>\n<code>/sms &lt;number&gt; &lt;message&gt;</code>"
+                            )
+                            return@withContext Pair(chatId, username)
+                        }
+                    }
+                }
+                null
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error checking pairing code", e)
+            null
+        }
+    }
+
     private fun formatRelayMessage(
         sender: String,
         body: String,

@@ -50,9 +50,9 @@ class HeartbeatWorker(
                 🕒 <b>Check:</b> Normal
             """.trimIndent()
 
-            if (settings.telegramEnabled && settings.telegramBotToken.isNotBlank()) {
+            if (settings.isTelegramConfigured) {
                 val telegramService = TelegramService()
-                telegramService.sendMessage(settings.telegramBotToken, settings.telegramChatId, heartbeatText)
+                telegramService.sendMessage(settings.effectiveTelegramBotToken, settings.effectiveTelegramChatId, heartbeatText)
             }
 
             Log.d(TAG, "Daily heartbeat delivered successfully.")
