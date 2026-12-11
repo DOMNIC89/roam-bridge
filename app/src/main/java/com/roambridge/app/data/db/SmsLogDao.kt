@@ -19,6 +19,9 @@ interface SmsLogDao {
     @Query("SELECT COUNT(*) FROM sms_logs WHERE timestamp >= :sinceTimestamp")
     fun getMessageCountSinceFlow(sinceTimestamp: Long): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM sms_logs WHERE direction = 'OUTBOUND' AND telegramStatus = 'SENT' AND timestamp >= :sinceTimestamp")
+    suspend fun getOutboundSentCountSince(sinceTimestamp: Long): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(log: SmsLogEntity): Long
 

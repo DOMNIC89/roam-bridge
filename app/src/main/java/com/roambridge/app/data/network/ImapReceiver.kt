@@ -7,6 +7,7 @@ import jakarta.mail.Folder
 import jakarta.mail.Message
 import jakarta.mail.Session
 import jakarta.mail.Store
+import jakarta.mail.internet.InternetAddress
 import jakarta.mail.search.FlagTerm
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,7 +28,12 @@ class ImapReceiver {
         var inbox: Folder? = null
 
         try {
-            if (!settings.reverseSmsEnabled || settings.imapHost.isBlank() || settings.imapUsername.isBlank()) {
+            if (!settings.reverseSmsEnabled ||
+                settings.imapHost.isBlank() ||
+                settings.imapUsername.isBlank() ||
+                settings.reverseSmsPin.trim().length < 6 ||
+                settings.authorizedEmailSenders.isBlank()
+            ) {
                 return@withContext emptyList()
             }
 
@@ -56,14 +62,22 @@ class ImapReceiver {
 
             for (msg in messages) {
                 val subject = msg.subject ?: ""
-                val from = (msg.from?.firstOrNull()?.toString()) ?: ""
+                val firstFrom = msg.from?.firstOrNull()
+                val fromAddress = (firstFrom as? InternetAddress)?.address
+                    ?: extractEmailAddress(firstFrom?.toString() ?: "")
 
-                // Verify PIN authorization in Subject: e.g., [SEND-SMS: 1234] or [ROAMBRIDGE: 1234]
+                // Verify both authorized sender allowlist AND PIN in Subject
                 if (isAuthorizedSubject(subject, settings.reverseSmsPin)) {
+                    if (!isAuthorizedSender(fromAddress, settings.authorizedEmailSenders)) {
+                        Log.w(TAG, "Rejected Reverse SMS email from unauthorized sender")
+                        msg.setFlag(Flags.Flag.SEEN, true)
+                        continue
+                    }
+
                     val body = extractBodyText(msg)
                     val parsed = parseSmsContent(body)
                     if (parsed != null) {
-                        commands.add(parsed.copy(senderSource = "Email: $from"))
+                        commands.add(parsed.copy(senderSource = "Email: $fromAddress"))
                         // Mark as read so it isn't processed again
                         msg.setFlag(Flags.Flag.SEEN, true)
                     }
@@ -83,13 +97,33 @@ class ImapReceiver {
         commands
     }
 
-    private fun isAuthorizedSubject(subject: String, secretPin: String): Boolean {
-        if (secretPin.isBlank()) return false
+    internal fun isAuthorizedSender(fromAddress: String?, allowlistCsv: String): Boolean {
+        if (fromAddress.isNullOrBlank() || allowlistCsv.isBlank()) return false
+        val normalizedFrom = fromAddress.trim().lowercase()
+        val allowed = allowlistCsv.split(",")
+            .map { it.trim().lowercase() }
+            .filter { it.isNotBlank() }
+        return allowed.contains(normalizedFrom)
+    }
+
+    internal fun extractEmailAddress(rawFrom: String): String {
+        val start = rawFrom.indexOf('<')
+        val end = rawFrom.indexOf('>')
+        return if (start != -1 && end > start) {
+            rawFrom.substring(start + 1, end).trim()
+        } else {
+            rawFrom.trim()
+        }
+    }
+
+    internal fun isAuthorizedSubject(subject: String, secretPin: String): Boolean {
+        val cleanPin = secretPin.trim()
+        if (cleanPin.length < 6) return false
         val cleanSubject = subject.trim().uppercase()
-        return cleanSubject.contains("[SEND-SMS: $secretPin]".uppercase()) ||
-                cleanSubject.contains("[SEND-SMS:$secretPin]".uppercase()) ||
-                cleanSubject.contains("[ROAMBRIDGE: $secretPin]".uppercase()) ||
-                cleanSubject.contains("[ROAMBRIDGE:$secretPin]".uppercase())
+        return cleanSubject.contains("[SEND-SMS: $cleanPin]".uppercase()) ||
+                cleanSubject.contains("[SEND-SMS:$cleanPin]".uppercase()) ||
+                cleanSubject.contains("[ROAMBRIDGE: $cleanPin]".uppercase()) ||
+                cleanSubject.contains("[ROAMBRIDGE:$cleanPin]".uppercase())
     }
 
     /**

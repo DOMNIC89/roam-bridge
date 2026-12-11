@@ -174,6 +174,9 @@ class SmtpSender {
         topic: String
     ): Result<Boolean> {
         return try {
+            if (!endpoint.startsWith("https://", ignoreCase = true)) {
+                return Result.failure(SecurityException("Managed relay endpoint must use HTTPS"))
+            }
             val json = org.json.JSONObject().apply {
                 put("to", to)
                 put("subject", subject)
@@ -257,7 +260,7 @@ class SmtpSender {
                 """
                         <div class="otp-box">
                             <div style="font-size: 12px; color: #c62828; font-weight: bold; text-transform: uppercase;">One-Time Password</div>
-                            <div class="otp-code">${classification.extractedOtp}</div>
+                            <div class="otp-code">${escapeHtml(classification.extractedOtp)}</div>
                         </div>
                         """
             } else ""
@@ -266,17 +269,17 @@ class SmtpSender {
                     <table class="meta-table">
                         <tr>
                             <td class="label">From Sender:</td>
-                            <td><b>$sender</b></td>
+                            <td><b>${escapeHtml(sender)}</b></td>
                         </tr>
-                        ${if (classification.extractedAmount != null) "<tr><td class=\"label\">Amount:</td><td><b>${classification.extractedAmount}</b></td></tr>" else ""}
+                        ${if (classification.extractedAmount != null) "<tr><td class=\"label\">Amount:</td><td><b>${escapeHtml(classification.extractedAmount)}</b></td></tr>" else ""}
                         <tr>
                             <td class="label">Received At:</td>
-                            <td>$timeStr</td>
+                            <td>${escapeHtml(timeStr)}</td>
                         </tr>
                     </table>
 
                     <div style="font-size: 13px; font-weight: bold; color: #555; margin-bottom: 6px;">Original Message:</div>
-                    <div class="message-box">$body</div>
+                    <div class="message-box">${escapeHtml(body)}</div>
 
                     <div class="footer">
                         Relayed securely by <b>RoamBridge</b> from your Home SIM device.
@@ -285,6 +288,14 @@ class SmtpSender {
             </body>
             </html>
         """.trimIndent()
+    }
+
+    private fun escapeHtml(text: String): String {
+        return text.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&#39;")
     }
 
     companion object {

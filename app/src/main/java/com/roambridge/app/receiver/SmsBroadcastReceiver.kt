@@ -38,7 +38,7 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
             }
         }
 
-        Log.d(TAG, "SMS received from: $sender | Length: ${body.length}")
+        Log.d(TAG, "SMS received | Length: ${body.length}")
 
         // ── SIM filter ──────────────────────────────────────────────────────────
         val settings = settingsRepo.getSettings()

@@ -49,8 +49,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -63,7 +61,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -138,35 +135,50 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // ── Mode Switcher Tab (Quick Setup vs Developer Mode) ───────────────
-            TabRow(
-                selectedTabIndex = if (currentSettings.isDeveloperMode) 1 else 0,
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp))
+            // ── Mode Switch (General Quick Setup vs Developer Mode) ────────────
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
-                Tab(
-                    selected = !currentSettings.isDeveloperMode,
-                    onClick = { save(currentSettings.copy(isDeveloperMode = false)) },
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Quick Setup", fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = if (currentSettings.isDeveloperMode) Icons.Default.Build else Icons.Default.Star,
+                            contentDescription = null,
+                            tint = if (currentSettings.isDeveloperMode) Color(0xFF5E35B1) else MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = "Developer Mode",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                            Text(
+                                text = if (currentSettings.isDeveloperMode)
+                                    "Custom Bot Token, SMTP & IMAP servers"
+                                else
+                                    "Off · Using Quick Setup (General)",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
-                )
-                Tab(
-                    selected = currentSettings.isDeveloperMode,
-                    onClick = { save(currentSettings.copy(isDeveloperMode = true)) },
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Developer Mode", fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                )
+                    Switch(
+                        checked = currentSettings.isDeveloperMode,
+                        onCheckedChange = { save(currentSettings.copy(isDeveloperMode = it)) }
+                    )
+                }
             }
 
             // ═══════════════════════════════════════════════════════════════════
@@ -583,9 +595,11 @@ fun SettingsScreen(
                             OutlinedTextField(
                                 value = currentSettings.reverseSmsPin,
                                 onValueChange = { save(currentSettings.copy(reverseSmsPin = it)) },
-                                label = { Text("4-Digit Security PIN") },
+                                label = { Text("Security PIN (min 6 chars)") },
+                                placeholder = { Text("Set a strong PIN") },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
                             )
                         }
@@ -827,10 +841,23 @@ fun SettingsScreen(
                             OutlinedTextField(
                                 value = currentSettings.reverseSmsPin,
                                 onValueChange = { save(currentSettings.copy(reverseSmsPin = it)) },
-                                label = { Text("Secret Authorization PIN") },
+                                label = { Text("Secret Authorization PIN (min 6 chars)") },
+                                placeholder = { Text("Required for IMAP commands") },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = currentSettings.authorizedEmailSenders,
+                                onValueChange = { save(currentSettings.copy(authorizedEmailSenders = it)) },
+                                label = { Text("Authorized Sender Emails (comma-separated)") },
+                                placeholder = { Text("you@gmail.com, backup@domain.com") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
                             )
 
                             Spacer(modifier = Modifier.height(8.dp))

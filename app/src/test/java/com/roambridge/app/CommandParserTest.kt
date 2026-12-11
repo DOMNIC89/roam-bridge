@@ -2,6 +2,7 @@ package com.roambridge.app
 
 import com.roambridge.app.data.network.ImapReceiver
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -214,5 +215,34 @@ class CommandParserTest {
         val command = receiver.parseSmsContent(emailBody)
         assertNotNull(command)
         assertEquals("Email", command?.senderSource)
+    }
+
+    // -------------------------------------------------------------------------
+    // Security guards: sender allowlist & minimum PIN length
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun testAuthorizedSenderAllowlist() {
+        val allowlist = "owner@gmail.com, Backup@Domain.com"
+        assertTrue(receiver.isAuthorizedSender("owner@gmail.com", allowlist))
+        assertTrue(receiver.isAuthorizedSender("OWNER@GMAIL.COM", allowlist))
+        assertTrue(receiver.isAuthorizedSender("backup@domain.com", allowlist))
+        assertFalse(receiver.isAuthorizedSender("attacker@evil.com", allowlist))
+        assertFalse(receiver.isAuthorizedSender("owner@gmail.com", ""))
+        assertFalse(receiver.isAuthorizedSender(null, allowlist))
+    }
+
+    @Test
+    fun testExtractEmailAddressFromDisplayName() {
+        assertEquals("owner@gmail.com", receiver.extractEmailAddress("John Doe <owner@gmail.com>"))
+        assertEquals("owner@gmail.com", receiver.extractEmailAddress("owner@gmail.com"))
+    }
+
+    @Test
+    fun testAuthorizedSubjectRejectsWeakOrShortPin() {
+        assertFalse(receiver.isAuthorizedSubject("[SEND-SMS: 1234]", "1234"))
+        assertFalse(receiver.isAuthorizedSubject("[SEND-SMS: ]", ""))
+        assertTrue(receiver.isAuthorizedSubject("[SEND-SMS: 849201]", "849201"))
+        assertTrue(receiver.isAuthorizedSubject("[ROAMBRIDGE:mySecret99]", "mySecret99"))
     }
 }

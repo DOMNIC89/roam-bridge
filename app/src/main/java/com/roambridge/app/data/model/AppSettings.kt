@@ -35,7 +35,9 @@ data class AppSettings(
 
     // Reverse SMS & IMAP Configuration
     val reverseSmsEnabled: Boolean = false,
-    val reverseSmsPin: String = "1234",
+    val reverseSmsPin: String = "",
+    val authorizedEmailSenders: String = "", // Comma-separated allowlist of sender emails
+    val maxOutboundSmsPerHour: Int = 10,
     val imapHost: String = "imap.gmail.com",
     val imapPort: Int = 993,
     val imapUseSsl: Boolean = true,

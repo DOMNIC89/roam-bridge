@@ -3,7 +3,6 @@ package com.roambridge.app.receiver
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.util.Log
 import com.roambridge.app.data.repository.SettingsRepository
 import com.roambridge.app.service.BridgeForegroundService
@@ -18,12 +17,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
             val settings = settingsRepo.getSettings()
 
             if (settings.bridgeServiceEnabled) {
-                val serviceIntent = Intent(context, BridgeForegroundService::class.java)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.startForegroundService(serviceIntent)
-                } else {
-                    context.startService(serviceIntent)
-                }
+                BridgeForegroundService.start(context)
                 Log.d(TAG, "RoamBridge Foreground Service auto-started after reboot.")
             }
         }

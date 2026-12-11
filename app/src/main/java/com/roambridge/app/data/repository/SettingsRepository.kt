@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.roambridge.app.data.model.AppSettings
+import java.security.SecureRandom
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,7 +71,9 @@ class SettingsRepository(context: Context) {
             destinationEmail = prefs.getString(KEY_DEST_EMAIL, "") ?: "",
 
             reverseSmsEnabled = prefs.getBoolean(KEY_REVERSE_SMS_ENABLED, false),
-            reverseSmsPin = prefs.getString(KEY_REVERSE_SMS_PIN, "1234") ?: "1234",
+            reverseSmsPin = prefs.getString(KEY_REVERSE_SMS_PIN, "") ?: "",
+            authorizedEmailSenders = prefs.getString(KEY_AUTHORIZED_EMAIL_SENDERS, "") ?: "",
+            maxOutboundSmsPerHour = prefs.getInt(KEY_MAX_OUTBOUND_PER_HOUR, 10),
             imapHost = prefs.getString(KEY_IMAP_HOST, "imap.gmail.com") ?: "imap.gmail.com",
             imapPort = prefs.getInt(KEY_IMAP_PORT, 993),
             imapUseSsl = prefs.getBoolean(KEY_IMAP_SSL, true),
@@ -125,6 +128,8 @@ class SettingsRepository(context: Context) {
 
             putBoolean(KEY_REVERSE_SMS_ENABLED, newSettings.reverseSmsEnabled)
             putString(KEY_REVERSE_SMS_PIN, newSettings.reverseSmsPin)
+            putString(KEY_AUTHORIZED_EMAIL_SENDERS, newSettings.authorizedEmailSenders)
+            putInt(KEY_MAX_OUTBOUND_PER_HOUR, newSettings.maxOutboundSmsPerHour)
             putString(KEY_IMAP_HOST, newSettings.imapHost)
             putInt(KEY_IMAP_PORT, newSettings.imapPort)
             putBoolean(KEY_IMAP_SSL, newSettings.imapUseSsl)
@@ -180,8 +185,12 @@ class SettingsRepository(context: Context) {
     }
 
     private fun generatePairingCode(): String {
-        val digits = (1000..9999).random()
-        return "RB-$digits"
+        val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        val random = SecureRandom()
+        val token = buildString(8) {
+            repeat(8) { append(chars[random.nextInt(chars.length)]) }
+        }
+        return "RB-$token"
     }
 
     companion object {
@@ -214,6 +223,8 @@ class SettingsRepository(context: Context) {
 
         private const val KEY_REVERSE_SMS_ENABLED = "reverse_sms_enabled"
         private const val KEY_REVERSE_SMS_PIN = "reverse_sms_pin"
+        private const val KEY_AUTHORIZED_EMAIL_SENDERS = "authorized_email_senders"
+        private const val KEY_MAX_OUTBOUND_PER_HOUR = "max_outbound_per_hour"
         private const val KEY_IMAP_HOST = "imap_host"
         private const val KEY_IMAP_PORT = "imap_port"
         private const val KEY_IMAP_SSL = "imap_ssl"

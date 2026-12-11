@@ -39,7 +39,7 @@ class SmsRepository(private val context: Context) {
         val settings = settingsRepo.getSettings()
         val classification = SmsClassifier.classify(sender, body)
 
-        Log.d(TAG, "Inbound SMS classified as ${classification.topic.name}: $body")
+        Log.d(TAG, "Inbound SMS classified as ${classification.topic.name}")
 
         // Check Spam Filter
         if (classification.topic == SmsTopic.SPAM_PROMO && settings.spamFilterDrop) {
@@ -119,13 +119,54 @@ class SmsRepository(private val context: Context) {
      * Executes a Reverse SMS command from the local SIM.
      */
     suspend fun executeReverseSms(recipient: String, messageText: String, requestedBy: String): Result<Boolean> {
-        val sendResult = outboxManager.sendSms(recipient, messageText)
-        val isSuccess = sendResult.isSuccess
         val settings = settingsRepo.getSettings()
+        val cleanedRecipient = recipient.replace(" ", "").replace("-", "").replace("(", "").replace(")", "")
+        if (!cleanedRecipient.matches(Regex("""^\+?[0-9]{7,15}$""")) || messageText.isBlank()) {
+            val err = IllegalArgumentException("Invalid recipient phone number or empty message")
+            if (settings.isTelegramConfigured) {
+                telegramService.sendMessage(
+                    settings.effectiveTelegramBotToken,
+                    settings.effectiveTelegramChatId,
+                    "❌ <b>Blocked Outbound SMS:</b> ${escapeHtml(err.message ?: "Invalid input")}"
+                )
+            }
+            return Result.failure(err)
+        }
+
+        // Rate limiting guard to prevent SIM abuse
+        val oneHourAgo = System.currentTimeMillis() - 3_600_000L
+        val sentLastHour = dao.getOutboundSentCountSince(oneHourAgo)
+        if (sentLastHour >= settings.maxOutboundSmsPerHour) {
+            val rateErr = "Rate limit exceeded (max ${settings.maxOutboundSmsPerHour} outbound SMS/hour)"
+            dao.insert(
+                SmsLogEntity(
+                    sender = "Home Device",
+                    recipient = cleanedRecipient,
+                    body = messageText,
+                    direction = MessageDirection.OUTBOUND,
+                    topic = SmsTopic.PERSONAL,
+                    timestamp = System.currentTimeMillis(),
+                    telegramStatus = RelayStatus.FAILED,
+                    emailStatus = RelayStatus.SKIPPED,
+                    errorMessage = rateErr
+                )
+            )
+            if (settings.isTelegramConfigured) {
+                telegramService.sendMessage(
+                    settings.effectiveTelegramBotToken,
+                    settings.effectiveTelegramChatId,
+                    "🛡️ <b>Outbound SMS Blocked:</b> ${escapeHtml(rateErr)}"
+                )
+            }
+            return Result.failure(IllegalStateException(rateErr))
+        }
+
+        val sendResult = outboxManager.sendSms(cleanedRecipient, messageText)
+        val isSuccess = sendResult.isSuccess
 
         val entity = SmsLogEntity(
             sender = "Home Device",
-            recipient = recipient,
+            recipient = cleanedRecipient,
             body = messageText,
             direction = MessageDirection.OUTBOUND,
             topic = SmsTopic.PERSONAL,
@@ -140,16 +181,23 @@ class SmsRepository(private val context: Context) {
         if (settings.isTelegramConfigured) {
             val receipt = if (isSuccess) {
                 "📤 <b>SMS Sent Successfully from Home SIM</b>\n━━━━━━━━━━━━━━━━━━━\n" +
-                        "📱 <b>To:</b> <code>$recipient</code>\n" +
-                        "💬 <b>Message:</b>\n<pre>$messageText</pre>\n" +
-                        "👤 <i>Triggered by: $requestedBy</i>"
+                        "📱 <b>To:</b> <code>${escapeHtml(cleanedRecipient)}</code>\n" +
+                        "💬 <b>Message:</b>\n<pre>${escapeHtml(messageText)}</pre>\n" +
+                        "👤 <i>Triggered by: ${escapeHtml(requestedBy)}</i>"
             } else {
-                "❌ <b>Failed to send SMS to $recipient</b>\nError: ${sendResult.exceptionOrNull()?.message}"
+                "❌ <b>Failed to send SMS to ${escapeHtml(cleanedRecipient)}</b>\nError: ${escapeHtml(sendResult.exceptionOrNull()?.message ?: "Unknown error")}"
             }
             telegramService.sendMessage(settings.effectiveTelegramBotToken, settings.effectiveTelegramChatId, receipt)
         }
 
         return sendResult
+    }
+
+    private fun escapeHtml(text: String): String {
+        return text.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
     }
 
     private fun shouldForwardTelegram(topic: SmsTopic, settings: AppSettings): Boolean {
