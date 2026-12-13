@@ -26,12 +26,14 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
@@ -50,7 +52,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import com.roambridge.app.security.SecurityManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -1096,6 +1100,196 @@ fun SettingsScreen(
                         )
                     }
                 }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // ── App Security & Hybrid Lock ─────────────────────────────────────
+            var showSetPinDialog by remember { mutableStateOf(false) }
+            var showDisablePinDialog by remember { mutableStateOf(false) }
+            var pinInput by remember { mutableStateOf("") }
+            var pinConfirmInput by remember { mutableStateOf("") }
+            var pinError by remember { mutableStateOf<String?>(null) }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("App Lock & Security", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        "Require a PIN or Biometrics (Fingerprint/Face ID) whenever RoamBridge is launched or resumed.",
+                        fontSize = 12.sp,
+                        color = Color.Gray
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Enable App Lock", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Switch(
+                            checked = currentSettings.appLockEnabled,
+                            onCheckedChange = { enabled ->
+                                if (enabled) {
+                                    pinInput = ""
+                                    pinConfirmInput = ""
+                                    pinError = null
+                                    showSetPinDialog = true
+                                } else {
+                                    pinInput = ""
+                                    pinError = null
+                                    showDisablePinDialog = true
+                                }
+                            }
+                        )
+                    }
+
+                    if (currentSettings.appLockEnabled) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        if (SecurityManager.canAuthenticateBiometric(context)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Fingerprint, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Biometric Unlock", fontSize = 14.sp)
+                                }
+                                Switch(
+                                    checked = currentSettings.biometricEnabled,
+                                    onCheckedChange = { save(currentSettings.copy(biometricEnabled = it)) }
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = {
+                                pinInput = ""
+                                pinConfirmInput = ""
+                                pinError = null
+                                showSetPinDialog = true
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Change Security PIN")
+                        }
+                    }
+                }
+            }
+
+            // Set PIN Dialog
+            if (showSetPinDialog) {
+                AlertDialog(
+                    onDismissRequest = { showSetPinDialog = false },
+                    title = { Text(if (currentSettings.appLockEnabled) "Change Security PIN" else "Set Security PIN") },
+                    text = {
+                        Column {
+                            Text("Enter a 4 to 6-digit security PIN:", fontSize = 13.sp)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = pinInput,
+                                onValueChange = { if (it.length <= 6 && it.all { char -> char.isDigit() }) pinInput = it },
+                                label = { Text("Enter PIN") },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = pinConfirmInput,
+                                onValueChange = { if (it.length <= 6 && it.all { char -> char.isDigit() }) pinConfirmInput = it },
+                                label = { Text("Confirm PIN") },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                            )
+                            if (pinError != null) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(pinError!!, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                if (pinInput.length < 4) {
+                                    pinError = "PIN must be at least 4 digits"
+                                } else if (pinInput != pinConfirmInput) {
+                                    pinError = "PINs do not match"
+                                } else {
+                                    val hashed = SecurityManager.hashPin(pinInput)
+                                    save(currentSettings.copy(appLockEnabled = true, appLockPin = hashed))
+                                    showSetPinDialog = false
+                                }
+                            }
+                        ) {
+                            Text("Save PIN")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showSetPinDialog = false }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
+            }
+
+            // Disable PIN Dialog (verify current PIN before disabling)
+            if (showDisablePinDialog) {
+                AlertDialog(
+                    onDismissRequest = { showDisablePinDialog = false },
+                    title = { Text("Disable App Lock") },
+                    text = {
+                        Column {
+                            Text("Enter your current PIN to disable App Lock:", fontSize = 13.sp)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = pinInput,
+                                onValueChange = { if (it.length <= 6 && it.all { char -> char.isDigit() }) pinInput = it },
+                                label = { Text("Current PIN") },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                            )
+                            if (pinError != null) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(pinError!!, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                if (SecurityManager.verifyPin(pinInput, currentSettings.appLockPin)) {
+                                    save(currentSettings.copy(appLockEnabled = false, appLockPin = ""))
+                                    showDisablePinDialog = false
+                                } else {
+                                    pinError = "Incorrect PIN"
+                                }
+                            }
+                        ) {
+                            Text("Disable")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showDisablePinDialog = false }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
             }
 
             Spacer(modifier = Modifier.height(24.dp))

@@ -1,133 +1,102 @@
-# RoamBridge (SIMRelay) 📱🌉
+# RoamBridge 📱✈️
 
-> **High-reliability, open-source Android SMS & OTP Gateway for expatriates, remote workers, and cross-border users.**
+> **Secure Home SIM Gateway & Intelligent SMS Daemon for Travelers and Remote Operators**
 
-RoamBridge turns any secondary or spare Android phone left in your home country into an intelligent, zero-cost, two-way SMS relay bridge.
-
----
-
-## 🌟 Key Features
-
-### 1. 📥 Inbound Smart Forwarding
-* **Intelligent On-Device Topic Classifier:** Classifies SMS in real-time into:
-  * 🚨 **Critical OTP / 2FA** (High-priority token extraction)
-  * 💳 **Banking & Transactions** (Amount & debit/credit detection)
-  * 🏛️ **Govt & Utilities** (Bill due alerts, tax notices)
-  * 💬 **Personal & Direct** (Normal text messages)
-  * 📢 **Spam Filter** (Suppresses promotional spam)
-* **Instant Telegram Alerts:** Delivers formatted alerts to your personal Telegram Bot in `<2 seconds`.
-* **Direct SMTP Emailing:** Dispatches structured HTML emails via your Gmail (App Password), Fastmail, or custom SMTP server.
-
-### 2. 📤 Reverse SMS (Remote Outbox)
-Send SMS from your home SIM card while sitting anywhere in the world!
-* **Telegram Trigger:** Simply send `/sms <phone_number> <message>` to your Telegram Bot. The phone dispatches the SMS and replies with a delivery confirmation.
-* **Email (IMAP) Trigger:** Send an email with subject `[SEND-SMS: <PIN>]` containing `TO: <number>` and `MSG: <content>`.
-
-### 3. 🛡️ Unattended 24/7 Resilience
-* **Persistent Foreground Daemon:** Resists Android OS background kills.
-* **Auto-Start on Boot:** Restarts automatically if the home phone reboots.
-* **Daily Heartbeat Monitor:** Sends battery %, charging status, and signal strength updates.
-* **Zero-Knowledge Privacy:** All routing is peer-to-peer directly between your phone and your Telegram/SMTP accounts.
+RoamBridge is a native Android background daemon designed to turn a home smartphone (equipped with your primary home SIM card) into an automated, secure relay hub. It seamlessly forwards inbound SMS messages, OTP codes, banking notifications, and personal texts to your primary device via **Telegram** or **Email** while you are traveling abroad.
 
 ---
 
-## 🚀 Setup Modes
+## 🌟 Key Features & Implemented Capabilities
 
-RoamBridge features two setup experiences tailored to different users:
+### 1. 📩 Intelligent Inbound SMS & OTP Relaying
+* **Instant Forwarding**: Automatically captures incoming carrier SMS messages and dispatches them in real-time via Telegram or Email.
+* **Smart SMS Classifier**: Categorizes incoming messages into 5 distinct topics:
+  * 🔐 **OTP & Verification Codes**: High-priority formatting with large, copyable OTP code blocks.
+  * 🏦 **Banking & Financial**: Alerts for transaction notifications and card updates.
+  * 💡 **Utilities & Bills**: Recurring services, bills, and subscription alerts.
+  * 💬 **Personal Messaging**: Standard incoming carrier texts.
+  * 🚫 **Spam & Telemarketing**: Automatic detection and configurable drop rules.
+* **Per-Topic Rules**: Enable or disable Telegram/Email forwarding independently for each SMS category.
 
-### Mode 1: Quick Setup (Recommended for Non-Developers)
-* **1-Tap Telegram Pairing:**
-  1. Open RoamBridge $\rightarrow$ Settings $\rightarrow$ **Quick Setup**.
-  2. Tap **Connect with Telegram (1-Tap)**.
-  3. Telegram opens directly to `@RoamBridgeRelayBot`. Tap **START**.
-  4. The app detects the pairing code automatically and links your account. No bot creation, no API keys!
-* **Zero-Config Email Forwarding:**
-  1. Toggle Email Forwarding $\rightarrow$ select **Zero-Config Relay**.
-  2. Enter your destination email address (e.g. `user@gmail.com`).
-  3. All alerts will be delivered directly without needing SMTP host or password setup.
-  *(Alternatively, choose **Quick Gmail** to send from your own Gmail address with 1-click App Password generation and auto-configured ports/SSL).*
+### 2. 🔀 Flexible Operational Modes
+* **Quick Setup Mode (Managed Mode)**:
+  * Zero-friction setup designed for non-technical users.
+  * **Automated Telegram Bot Pairing**: Connect your home device to Telegram by simply sending your unique 8-character pairing code (e.g. `RB-A1B2C3D4`) to the official RoamBridge bot.
+  * **Managed Relay / Quick Gmail**: Easy email forwarding using managed relay or single-step Gmail App Password configuration.
+* **Developer Mode (Advanced Customization)**:
+  * Connect your own custom Telegram Bot Token & Chat ID.
+  * Configure custom direct **SMTP** servers (port 465/587, SSL/TLS) and custom **IMAP** servers.
+
+### 3. 📤 Remote Reverse SMS (Send SMS From Home SIM)
+* **Telegram Command Dispatch**: Reply to your Telegram bot with `/sms <phone_number> <message>` (or `/status`, `/help`) to dispatch SMS messages remotely from your home carrier SIM.
+* **IMAP Email Command Dispatch**: Send an email to your home inbox with subject `[SEND-SMS: <YOUR_PIN>]` to trigger carrier SMS dispatch remotely.
+* **Outbound SMS Rate Limiting**: Protection against abuse with configurable hourly rate limits (e.g., max 10 SMS/hour).
+* **Authorized Sender Allowlist**: Enforces strict sender email allowlists and minimum 6-character secret PIN verification for remote commands.
+
+### 4. 🔒 Hardware-Backed Hybrid App Lock & Security Hardening
+* **Hybrid App Lock**:
+  * Protects app access using a **4–6 digit Security PIN** combined with **Biometric Authentication** (Fingerprint & Face Unlock via `androidx.biometric`).
+  * **Automatic Re-Locking**: Detects when the app is backgrounded (`ON_STOP`) and re-locks immediately to prevent unauthorized viewing of sensitive OTPs and SMS logs.
+* **Encrypted Storage**: Sensitive credentials (Telegram Bot Tokens, Passwords, PINs, Logins) are encrypted using Android `EncryptedSharedPreferences` backed by the hardware **Android Keystore** (`AES256_GCM`).
+* **Relay Security**: Enforces HTTPS endpoints and strict validation for outbound API requests.
+
+### 5. ⚡ Persistent Daemon Reliability
+* **Persistent Foreground Service**: Runs `BridgeForegroundService` with low-priority ongoing notification to prevent Android OS from killing the process when idle.
+* **WorkManager Recovery & Heartbeat**: Periodic `HeartbeatWorker` sends daily status reports (Battery %, SMS count, Service state) and ensures daemon self-healing.
+* **Boot Auto-Start**: Automatically resumes background service monitoring after device reboot via `BootCompletedReceiver`.
+* **Multi-SIM Filtering**: Filter by specific SIM phone numbers or track all active SIM subscriptions.
 
 ---
 
-### Mode 2: Developer & Self-Hosted Mode
-For developers who want full control over their own infrastructure:
-1. Switch to the **Developer Mode** tab in Settings.
-2. **Custom Telegram Bot:** Enter your private Telegram Bot Token from `@BotFather` and your numerical Chat ID.
-3. **Custom SMTP / IMAP:** Enter your custom SMTP Host, Port, SSL configuration, Username, and Password.
-4. **IMAP Remote Ingestion:** Configure custom IMAP credentials for email-to-SIM reverse SMS.
+## 🛠️ Architecture & Tech Stack
+
+* **Language & Runtime**: 100% Kotlin, targeting Android 14+ (API 35/37) with minSdk 26 (Android 8.0+).
+* **UI & Architecture**: Jetpack Compose, Material 3, Single-Activity pattern, Navigation 3 Compose.
+* **Database & Persistence**: Room Database (`SmsLogDao`) for offline SMS audit history & outbox logs.
+* **Security**: `androidx.security:security-crypto` & `androidx.biometric:biometric`.
+* **Networking & Mail**: OkHttp 4, Moshi (JSON), Jakarta Mail 2.0 (Direct SMTP & IMAP command processing).
+* **Background Tasks**: WorkManager 2.10, Coroutines, StateFlow, Android Service framework.
 
 ---
 
-### 💬 Reverse SMS Commands (Send from Home SIM)
-To send an SMS from home while abroad:
-* **Via Telegram:**
-  ```text
-  /sms +14155552671 ACTIVATE CARD 1234
-  ```
-* **Via Email (Developer IMAP):**
-  ```text
-  Subject: [SEND-SMS: <Your-PIN>]
-  Body:
-  TO: +14155552671
-  MSG: ACTIVATE CARD 1234
-  ```
+## 🚀 Quick Setup Guide
+
+### 1. Installation & Permissions
+1. Install RoamBridge on your dedicated home Android phone (containing your home SIM card).
+2. Launch the app and grant the required permissions:
+   * **SMS Permissions** (`RECEIVE_SMS`, `READ_SMS`, `SEND_SMS`)
+   * **Phone State** (`READ_PHONE_STATE` for multi-SIM identification)
+   * **Notification Permission** (for foreground daemon status)
+3. Disable **Battery Optimization** for RoamBridge from the prompt in Settings to ensure 24/7 background operation.
+
+### 2. Pair With Telegram (30 Seconds)
+1. In RoamBridge **Quick Setup**, view your generated **Pairing Code** (e.g. `RB-9X2K7L4P`).
+2. Open Telegram on your primary phone/laptop and search for `@RoamBridgeRelayBot`.
+3. Send a message containing your pairing code to the bot.
+4. RoamBridge automatically pairs your chat and confirms connection!
+
+### 3. Enable App Lock (Optional Security)
+1. Go to **Settings** → **App Lock & Security**.
+2. Toggle **Enable App Lock** and set your 4–6 digit PIN.
+3. Enable **Biometric Unlock** for fast Fingerprint / Face ID entry.
 
 ---
 
-## 🏗️ Project Architecture
+## 🧪 Testing & Verification
 
-```text
-app/src/main/java/com/roambridge/app/
-├── data/
-│   ├── classifier/
-│   │   ├── SmsClassifier.kt          # Regex & heuristic topic / OTP parser
-│   │   └── SmsTopic.kt               # Topic taxonomy
-│   ├── db/
-│   │   ├── AppDatabase.kt            # Room database
-│   │   ├── SmsLogDao.kt              # Log queries & metrics
-│   │   └── SmsLogEntity.kt           # Room entity
-│   ├── model/
-│   │   └── AppSettings.kt            # Configuration data model
-│   ├── network/
-│   │   ├── TelegramService.kt        # Telegram Bot API client & command poller
-│   │   ├── SmtpSender.kt             # Direct SMTP emailer (Jakarta Mail)
-│   │   └── ImapReceiver.kt           # IMAP email reader for reverse SMS
-│   └── repository/
-│       ├── SettingsRepository.kt     # Encrypted shared preferences
-│       └── SmsRepository.kt          # Relay coordinator
-├── receiver/
-│   ├── SmsBroadcastReceiver.kt       # Inbound SMS interceptor
-│   └── BootCompletedReceiver.kt      # Boot receiver daemon starter
-├── service/
-│   ├── BridgeForegroundService.kt    # Foreground service & keep-alive
-│   ├── SmsOutboxManager.kt           # SmsManager cellular dispatcher
-│   └── HeartbeatWorker.kt            # Daily health & battery reporter
-├── ui/
-│   ├── components/                   # Bottom nav, Topic & Status badges
-│   ├── screens/
-│   │   ├── DashboardScreen.kt        # Live relay activity feed & stats
-│   │   ├── SettingsScreen.kt         # Telegram, SMTP & PIN credentials
-│   │   ├── RulesScreen.kt            # Topic routing preferences
-│   │   └── OutboxScreen.kt           # Reverse SMS testing & history
-│   └── MainActivity.kt               # Jetpack Compose UI entry point
-└── util/
-    └── PermissionHelper.kt           # Runtime SMS & battery permissions
+RoamBridge includes unit test coverage for command parsing, subject PIN verification, and classification logic.
+
+Run tests via Gradle:
+```bash
+./gradlew test
+```
+
+Build debug APK:
+```bash
+./gradlew assembleDebug
 ```
 
 ---
 
-## 🛠️ Building & Installing
-
-### Prerequisites
-* Android Studio Ladybug / Meerkat or newer
-* JDK 17+
-* Android SDK 35 (minSdk 26)
-
-### Run & Build
-1. Open the repository root in Android Studio.
-2. Let Gradle sync dependencies.
-3. Build & run on your Android device:
-   ```bash
-   ./gradlew assembleDebug
-   ```
-4. Grant SMS, Notification, and Battery Optimization permissions on first launch.
+## 📄 License
+Privately developed for secure remote SIM communications. All rights reserved.

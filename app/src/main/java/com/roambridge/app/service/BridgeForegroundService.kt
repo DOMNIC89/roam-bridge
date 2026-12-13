@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.roambridge.app.MainActivity
 import com.roambridge.app.R
 import com.roambridge.app.data.network.ImapReceiver
@@ -49,25 +50,35 @@ class BridgeForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val settings = settingsRepo.getSettings()
+        if (!settings.bridgeServiceEnabled) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         val notification = createNotification()
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-                )
+            val foregroundServiceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             } else {
-                startForeground(NOTIFICATION_ID, notification)
+                0
             }
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                notification,
+                foregroundServiceType
+            )
         } catch (e: Exception) {
-            Log.e(TAG, "Unable to startForeground due to background restriction", e)
+            Log.e(TAG, "Unable to startForeground due to restriction or missing permission", e)
+            stopSelf()
+            return START_NOT_STICKY
         }
 
         startTelegramPolling()
         startImapPolling()
 
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

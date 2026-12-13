@@ -92,6 +92,10 @@ class SettingsRepository(context: Context) {
 
             trackedPhoneNumbers = prefs.getStringSet(KEY_TRACKED_NUMBERS, emptySet())?.toSet() ?: emptySet(),
 
+            appLockEnabled = prefs.getBoolean(KEY_APP_LOCK_ENABLED, false),
+            appLockPin = prefs.getString(KEY_APP_LOCK_PIN, "") ?: "",
+            biometricEnabled = prefs.getBoolean(KEY_BIOMETRIC_ENABLED, true),
+
             bridgeServiceEnabled = prefs.getBoolean(KEY_SERVICE_ENABLED, true),
             heartbeatDailyEnabled = prefs.getBoolean(KEY_HEARTBEAT_ENABLED, true)
         )
@@ -147,6 +151,10 @@ class SettingsRepository(context: Context) {
             putBoolean(KEY_RULE_SPAM_DROP, newSettings.spamFilterDrop)
 
             putStringSet(KEY_TRACKED_NUMBERS, newSettings.trackedPhoneNumbers)
+
+            putBoolean(KEY_APP_LOCK_ENABLED, newSettings.appLockEnabled)
+            putString(KEY_APP_LOCK_PIN, newSettings.appLockPin)
+            putBoolean(KEY_BIOMETRIC_ENABLED, newSettings.biometricEnabled)
 
             putBoolean(KEY_SERVICE_ENABLED, newSettings.bridgeServiceEnabled)
             putBoolean(KEY_HEARTBEAT_ENABLED, newSettings.heartbeatDailyEnabled)
@@ -244,5 +252,9 @@ class SettingsRepository(context: Context) {
         private const val KEY_SERVICE_ENABLED = "service_enabled"
         private const val KEY_HEARTBEAT_ENABLED = "heartbeat_enabled"
         private const val KEY_TRACKED_NUMBERS = "tracked_phone_numbers"
+
+        private const val KEY_APP_LOCK_ENABLED = "app_lock_enabled"
+        private const val KEY_APP_LOCK_PIN = "app_lock_pin"
+        private const val KEY_BIOMETRIC_ENABLED = "biometric_enabled"
     }
 }

@@ -58,6 +58,11 @@ data class AppSettings(
     // SIM / Number Filter (empty = track all SIMs, non-empty = only listed numbers)
     val trackedPhoneNumbers: Set<String> = emptySet(),
 
+    // App Security & Protection
+    val appLockEnabled: Boolean = false,
+    val appLockPin: String = "",
+    val biometricEnabled: Boolean = true,
+
     // Keep-Alive & Daemon
     val bridgeServiceEnabled: Boolean = true,
     val heartbeatDailyEnabled: Boolean = true
